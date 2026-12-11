@@ -215,7 +215,9 @@ export function claveSugerida() {
 }
 
 // ---------- Avisos (toast) ----------
-export function aviso(texto, tipo = "ok") {
+// Aviso corto. Con { deshacer } muestra un botón "Deshacer" por unos segundos,
+// para corregir al instante un toque equivocado.
+export function aviso(texto, tipo = "ok", { deshacer } = {}) {
     let caja = document.getElementById("avisos");
     if (!caja) {
         caja = document.createElement("div");
@@ -225,11 +227,28 @@ export function aviso(texto, tipo = "ok") {
         document.body.append(caja);
     }
     const el = document.createElement("div");
-    el.className = `aviso aviso-${tipo}`;
-    el.innerHTML = `${icono(tipo === "error" ? "alerta" : "check")}<span>${esc(texto)}</span>`;
+    el.className = `aviso aviso-${tipo}${deshacer ? " con-accion" : ""}`;
+    el.innerHTML = `${icono(tipo === "error" ? "alerta" : "check")}<span>${esc(texto)}</span>${deshacer ? `<button type="button" class="aviso-deshacer">${icono("atras")}Deshacer</button>` : ""}`;
     caja.append(el);
-    setTimeout(() => el.classList.add("salir"), tipo === "error" ? 5200 : 3000);
-    setTimeout(() => el.remove(), tipo === "error" ? 5600 : 3400);
+    const dura = deshacer ? 7000 : tipo === "error" ? 5200 : 3000;
+    const cerrar = () => { el.classList.add("salir"); setTimeout(() => el.remove(), 400); };
+    let reloj = setTimeout(cerrar, dura);
+    if (deshacer) {
+        el.addEventListener("mouseenter", () => clearTimeout(reloj));
+        el.addEventListener("mouseleave", () => { reloj = setTimeout(cerrar, 2500); });
+        const b = el.querySelector(".aviso-deshacer");
+        b.addEventListener("click", async () => {
+            clearTimeout(reloj);
+            b.disabled = true;
+            b.classList.add("cargando");
+            try {
+                await deshacer();
+            } catch (err) {
+                aviso(textoError(err), "error");
+            }
+            cerrar();
+        });
+    }
 }
 
 // ---------- Hoja (modal en PC, panel desde abajo en celular) ----------

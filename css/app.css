@@ -1355,4 +1355,17 @@ body[data-seccion="ventas"] .btn-venta-rapida { display: none; }
 body[data-rol="lector"] :is(.btn-venta-rapida, .acciones-rapidas, .boton-mas,
     [data-mov], [data-nuevo-prov], [data-nueva], [data-nuevo], [data-editar], [data-cancelar], [data-transito],
     [data-recibir], [data-anular-abono], [data-pago], [data-siguiente], [data-stock], [data-vender], [data-anular]) { display: none !important; }
-body[data-rol="lector"] .hoja-pie:not(:has(> :not([data-editar], [data-cancelar], [data-pago], [data-siguiente], [data-anular], [data-stock], [data-vender], [data-recibir], [data-transito]))) { display: none; }
+body[data-rol="lector"] .hoja-pie:not(:has(> :not([data-editar], [data-cancelar], [data-pago], [data-siguiente], [data-anular], [data-stock], [data-vender], [data-recibir], [data-transito], [data-reabrir], [data-volver], [data-deshacer-recepcion]))) { display: none; }
+
+/* Aviso con botón "Deshacer" */
+.aviso.con-accion { pointer-events: auto; padding-right: 8px; }
+.aviso.con-accion > span { flex: 1; }
+.aviso-deshacer {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px;
+    border-radius: 14px; border: 1px solid rgba(247, 147, 30, .45); background: rgba(247, 147, 30, .16);
+    color: #FFC27A; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .2s;
+}
+.aviso-deshacer:hover { background: rgba(247, 147, 30, .28); }
+.aviso-deshacer .ico { width: 16px; height: 16px; padding: 0; background: none; color: currentColor; }
+.aviso-deshacer:disabled { opacity: .6; cursor: default; }
+body[data-rol="lector"] :is([data-volver], [data-reabrir], [data-deshacer-recepcion]) { display: none !important; }

@@ -1,6 +1,6 @@
 import {
     sb, esc, soles, monto, fecha, fechaCorta, hoyLima, num, aviso, textoError, abrirHoja, confirmar,
-    conCarga, chips, vacio, fotoProducto, sumarMeses, ESTADO_COMPRA, MONEDAS, SIMBOLO, METODOS
+    conCarga, cerrarTodasLasHojas, chips, vacio, fotoProducto, sumarMeses, ESTADO_COMPRA, MONEDAS, SIMBOLO, METODOS
 } from "../util.js";
 import { icono } from "../iconos.js";
 import * as datos from "../datos.js";
@@ -122,14 +122,30 @@ function detalleCompra(c) {
             </div>
             ${abierta ? `<div class="acciones-detalle">
                 <button class="btn btn-sec" data-editar>${icono("editar")}Tracking y fecha</button>
+                ${c.estado === "en_transito" ? `<button class="btn btn-sec" data-volver>${icono("atras")}Volver a “Pedido”</button>` : ""}
                 <button class="btn btn-peligro" data-cancelar>Cancelar compra</button>
+            </div>` : ""}
+            ${c.estado === "recibido" ? `<div class="acciones-detalle">
+                <button class="btn btn-sec ancho" data-deshacer-recepcion>${icono("atras")}Me equivoqué: aún no llegó</button>
             </div>` : ""}`,
         pie: abierta ? `
             ${c.estado === "pedido" ? `<button class="btn btn-sec" data-transito>${icono("compras")}Ya está en camino</button>` : ""}
-            <button class="btn btn-pri" data-recibir>${icono("check")}Ya llegó: recibir</button>` : ""
+            <button class="btn btn-pri" data-recibir>${icono("check")}Ya llegó: recibir</button>`
+            : c.estado === "cancelado" ? `<button class="btn btn-pri btn-grande" data-reabrir>${icono("atras")}Reabrir compra</button>` : ""
     });
 
-    const listo = msg => { aviso(msg); h.cerrar(); window.dispatchEvent(new CustomEvent("emtri:cambio", { detail: { invalidar: ["productos"] } })); };
+    const avisar = () => window.dispatchEvent(new CustomEvent("emtri:cambio", { detail: { invalidar: ["productos"] } }));
+    const listo = (msg, deshacer) => { aviso(msg, "ok", { deshacer }); h.cerrar(); avisar(); };
+    // Cada deshacer corre la acción contraria y vuelve a pintar.
+    const contraria = (fn, msg) => async () => {
+        const { error } = await fn();
+        if (error) throw error;
+        aviso(msg);
+        cerrarTodasLasHojas();
+        avisar();
+    };
+    const aEnCamino = contraria(() => sb.from("compras").update({ estado: "en_transito" }).eq("id", c.id), "Listo, la compra volvió a “En camino”.");
+    const aPedido = contraria(() => sb.from("compras").update({ estado: "pedido" }).eq("id", c.id), "Listo, la compra volvió a “Pedido”.");
     h.hoja.addEventListener("click", async e => {
         const b = e.target.closest("button");
         if (!b) return;
@@ -137,20 +153,42 @@ function detalleCompra(c) {
             await conCarga(b, async () => {
                 const { error } = await sb.from("compras").update({ estado: "en_transito" }).eq("id", c.id);
                 if (error) return aviso(textoError(error), "error");
-                listo("Compra marcada en camino.");
+                listo("Compra marcada en camino.", aPedido);
             });
         }
         if (b.matches("[data-recibir]")) {
             if (!await confirmar(`Se sumarán ${unidades} unidades al stock y se actualizará el costo de cada producto.`, { titulo: "¿Recibir la compra?", si: "Sí, recibir" })) return;
             const { error } = await sb.rpc("recibir_compra", { p_compra_id: c.id });
             if (error) return aviso(textoError(error), "error");
-            listo(`Compra recibida. Se sumaron ${unidades} unidades al stock.`);
+            listo(`Compra recibida. Se sumaron ${unidades} unidades al stock.`,
+                contraria(() => sb.rpc("deshacer_recepcion", { p_compra_id: c.id }), "Listo, se quitó del stock y la compra volvió a “En camino”."));
         }
         if (b.matches("[data-cancelar]")) {
             if (!await confirmar("La compra se cancelará y su pago se quitará de la caja.", { titulo: "¿Cancelar compra?", si: "Sí, cancelar", peligro: true })) return;
             const { error } = await sb.rpc("cancelar_compra", { p_compra_id: c.id });
             if (error) return aviso(textoError(error), "error");
-            listo("Compra cancelada.");
+            listo("Compra cancelada.", contraria(() => sb.rpc("reabrir_compra", { p_compra_id: c.id }), "Listo, la compra se reabrió."));
+        }
+        if (b.matches("[data-volver]")) {
+            await conCarga(b, async () => {
+                const { error } = await sb.from("compras").update({ estado: "pedido" }).eq("id", c.id);
+                if (error) return aviso(textoError(error), "error");
+                listo("La compra volvió a “Pedido”.", aEnCamino);
+            });
+        }
+        if (b.matches("[data-deshacer-recepcion]")) {
+            if (!await confirmar(`Se quitarán del stock las ${unidades} unidades que sumó esta compra y el costo de cada producto volverá al anterior. La compra quedará “En camino”.`,
+                { titulo: "¿Deshacer la recepción?", si: "Sí, deshacer" })) return;
+            const { error } = await sb.rpc("deshacer_recepcion", { p_compra_id: c.id });
+            if (error) return aviso(textoError(error), "error");
+            listo("Listo. La compra volvió a “En camino” y el stock se corrigió.");
+        }
+        if (b.matches("[data-reabrir]")) {
+            await conCarga(b, async () => {
+                const { data, error } = await sb.rpc("reabrir_compra", { p_compra_id: c.id });
+                if (error) return aviso(textoError(error), "error");
+                listo(`Compra reabierta: “${ESTADO_COMPRA[data] || data}”. Su pago volvió a la caja.`);
+            });
         }
         if (b.matches("[data-editar]")) { h.cerrar(); editarSeguimiento(c); }
     });

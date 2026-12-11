@@ -190,12 +190,17 @@ function nuevoMovimiento(tipo) {
         const montoV = num(fd.get("monto"));
         if (!montoV || montoV <= 0) { err.textContent = "Escribe el monto."; err.hidden = false; return; }
         await conCarga(h.pie.querySelector("button"), async () => {
-            const { error } = await sb.rpc("registrar_movimiento", { p: {
+            const { data: movId, error } = await sb.rpc("registrar_movimiento", { p: {
                 tipo, concepto: fd.get("concepto"), descripcion: fd.get("descripcion"), monto: montoV,
                 metodo_pago: fd.get("metodo_pago"), fecha: fd.get("fecha")
             } });
             if (error) { err.textContent = textoError(error); err.hidden = false; return; }
-            aviso(tipo === "ingreso" ? "Ingreso guardado." : "Gasto guardado.");
+            aviso(tipo === "ingreso" ? "Ingreso guardado." : "Gasto guardado.", "ok", { deshacer: movId ? async () => {
+                const { error: er } = await sb.rpc("anular_movimiento", { p_id: movId });
+                if (er) throw er;
+                aviso("Listo, el movimiento se anuló.");
+                window.dispatchEvent(new CustomEvent("emtri:cambio"));
+            } : undefined });
             h.cerrar();
             window.dispatchEvent(new CustomEvent("emtri:cambio"));
         });

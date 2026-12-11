@@ -268,9 +268,14 @@ export async function nuevaVenta(ctx, productoInicial = null) {
             notas: fd.get("notas")
         };
         await conCarga(h.pie.querySelector("button"), async () => {
-            const { error } = await sb.rpc("registrar_venta", { p: payload });
+            const { data: ventaId, error } = await sb.rpc("registrar_venta", { p: payload });
             if (error) return fallo(textoError(error));
-            aviso(`Venta registrada · ${soles(t.total)}`);
+            aviso(`Venta registrada · ${soles(t.total)}`, "ok", { deshacer: ventaId ? async () => {
+                const { error: er } = await sb.rpc("anular_venta", { p_venta_id: ventaId, p_motivo: "Registrada por error" });
+                if (er) throw er;
+                aviso("Listo, la venta se anuló y el stock volvió.");
+                window.dispatchEvent(new CustomEvent("emtri:cambio", { detail: { invalidar: ["productos"] } }));
+            } : undefined });
             h.cerrar();
             window.dispatchEvent(new CustomEvent("emtri:cambio", { detail: { invalidar: ["productos"] } }));
         });

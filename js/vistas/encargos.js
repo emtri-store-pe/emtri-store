@@ -1,6 +1,6 @@
 import {
     sb, esc, soles, solesHtml, fecha, fechaLima, fechaCorta, hoyLima, diasEntre, num, aviso, textoError, abrirHoja, confirmar,
-    conCarga, chips, vacio, fotoProducto, avatar, controlFoto, enlaceWa, debounce, sumarMeses, ESTADO_ENCARGO, ORDEN_ENCARGO, METODOS
+    conCarga, cerrarTodasLasHojas, chips, vacio, fotoProducto, avatar, controlFoto, enlaceWa, debounce, sumarMeses, ESTADO_ENCARGO, ORDEN_ENCARGO, METODOS
 } from "../util.js";
 import { icono } from "../iconos.js";
 
@@ -137,6 +137,7 @@ async function detalleEncargo(id) {
     const paso = ORDEN_ENCARGO.indexOf(e.estado);
     const siguiente = e.estado !== "cancelado" && paso >= 0 && paso < ORDEN_ENCARGO.length - 1 ? ORDEN_ENCARGO[paso + 1] : null;
     const textoSiguiente = { comprado: "Ya lo compré", en_transito: "Ya está en camino", llego: "Ya llegó", entregado: "Ya lo entregué" };
+    const anterior = e.estado !== "cancelado" && paso > 0 ? ORDEN_ENCARGO[paso - 1] : null;
     const wa = enlaceWa(e.cliente_celular, mensajeWa(e));
     const waCobro = Number(e.saldo) > 0 && e.estado !== "cancelado" ? enlaceWa(e.cliente_celular, mensajeCobro(e)) : "";
     const cuota = e.cuotas && Number(e.saldo) > 0 ? Number(e.saldo) / Math.max(1, e.cuotas - abonos.filter(a => !a.anulado && a.tipo === "abono").length) : null;
@@ -187,10 +188,11 @@ async function detalleEncargo(id) {
                 ${wa ? `<a class="btn btn-wa ${waCobro ? "" : "ancho"}" href="${esc(wa)}" target="_blank" rel="noopener">${icono("whatsapp")}Avisar al cliente</a>` : ""}
                 ${waCobro ? `<a class="btn btn-sec" href="${esc(waCobro)}" target="_blank" rel="noopener">${icono("dinero")}Recordar pago</a>` : ""}
                 <button class="btn btn-sec" data-editar>${icono("editar")}Editar</button>
+                ${anterior ? `<button class="btn btn-sec" data-volver="${anterior}">${icono("atras")}Volver a “${ESTADO_ENCARGO[anterior]}”</button>` : ""}
                 ${e.estado !== "cancelado" && e.estado !== "entregado" ? `<button class="btn btn-peligro" data-cancelar>Cancelar encargo</button>` : ""}
             </div>
             ${!wa && e.estado !== "cancelado" ? `<p class="ayuda">Agrega el celular del cliente para poder escribirle por WhatsApp.</p>` : ""}`,
-        pie: e.estado === "cancelado" ? "" : `
+        pie: e.estado === "cancelado" ? `<button class="btn btn-pri btn-grande" data-reabrir>${icono("atras")}Reabrir encargo</button>` : `
             ${Number(e.saldo) > 0 ? `<button class="btn btn-verde" data-pago>${icono("dinero")}Registrar pago</button>` : ""}
             ${siguiente ? `<button class="btn btn-pri" data-siguiente="${siguiente}">${icono("check")}${textoSiguiente[siguiente]}</button>` : ""}`
     });
@@ -210,7 +212,30 @@ async function detalleEncargo(id) {
                 if (nuevo === "comprado" && !e.fecha_estimada) cambios.fecha_estimada = sumarMeses(hoyLima(), 3);
                 const { error } = await sb.from("encargos").update(cambios).eq("id", e.id);
                 if (error) return aviso(textoError(error), "error");
-                aviso(`Encargo: ${ESTADO_ENCARGO[nuevo]}.${e.cliente_celular ? " Puedes avisarle por WhatsApp." : ""}`);
+                const antes = { estado: e.estado };
+                if ("fecha_estimada" in cambios) antes.fecha_estimada = e.fecha_estimada;
+                aviso(`Encargo: ${ESTADO_ENCARGO[nuevo]}.`, "ok", { deshacer: () => cambiarEncargo(e.id, antes, `Listo, volvió a “${ESTADO_ENCARGO[e.estado]}”.`) });
+                refrescar();
+            });
+            return;
+        }
+        const vol = ev.target.closest("[data-volver]");
+        if (vol) {
+            const destino = vol.dataset.volver;
+            await conCarga(vol, async () => {
+                const { error } = await sb.from("encargos").update({ estado: destino }).eq("id", e.id);
+                if (error) return aviso(textoError(error), "error");
+                aviso(`Encargo regresó a “${ESTADO_ENCARGO[destino]}”.`, "ok", { deshacer: () => cambiarEncargo(e.id, { estado: e.estado, entregado_el: e.entregado_el }, `Listo, volvió a “${ESTADO_ENCARGO[e.estado]}”.`) });
+                refrescar();
+            });
+            return;
+        }
+        const reab = ev.target.closest("[data-reabrir]");
+        if (reab) {
+            await conCarga(reab, async () => {
+                const { data, error } = await sb.rpc("reabrir_encargo", { p_encargo_id: e.id });
+                if (error) return aviso(textoError(error), "error");
+                aviso(`Encargo reabierto: “${ESTADO_ENCARGO[data] || data}”.`);
                 refrescar();
             });
             return;
@@ -219,11 +244,16 @@ async function detalleEncargo(id) {
             const pagado = Number(e.pagado);
             const ok = await confirmar(pagado > 0
                 ? `El cliente pagó ${soles(pagado)}. Si le devuelves el dinero, regístralo después en Caja como egreso ("Otro"). ¿Cancelar el encargo?`
-                : "¿Cancelar este encargo? No se podrá reactivar.", { titulo: "¿Cancelar encargo?", si: "Sí, cancelar", peligro: true });
+                : "¿Cancelar este encargo? Si te equivocas, podrás reabrirlo.", { titulo: "¿Cancelar encargo?", si: "Sí, cancelar", peligro: true });
             if (!ok) return;
             const { error } = await sb.from("encargos").update({ estado: "cancelado" }).eq("id", e.id);
             if (error) return aviso(textoError(error), "error");
-            aviso("Encargo cancelado.");
+            aviso("Encargo cancelado.", "ok", { deshacer: async () => {
+                const { error: er } = await sb.rpc("reabrir_encargo", { p_encargo_id: e.id });
+                if (er) throw er;
+                aviso("Listo, el encargo se reabrió.");
+                avisarCambio(e.id);
+            } });
             return refrescar();
         }
         const an = ev.target.closest("[data-anular-abono]");
@@ -270,7 +300,14 @@ export function registrarPago(e, alTerminar) {
                 p_nota: form.nota.value, p_fecha: form.fecha.value || null, p_tipo: "abono"
             });
             if (error) { err.textContent = textoError(error); err.hidden = false; return; }
-            aviso(Number(data?.saldo) > 0 ? `Pago guardado. Ahora debe ${soles(data.saldo)}.` : "¡Pago guardado! El encargo quedó pagado completo.");
+            aviso(Number(data?.saldo) > 0 ? `Pago guardado. Ahora debe ${soles(data.saldo)}.` : "¡Pago guardado! El encargo quedó pagado completo.", "ok", {
+                deshacer: data?.abono_id ? async () => {
+                    const { error: er } = await sb.rpc("anular_abono", { p_abono_id: data.abono_id });
+                    if (er) throw er;
+                    aviso("Listo, el pago se quitó.");
+                    avisarCambio(e.id);
+                } : undefined
+            });
             h.cerrar();
             alTerminar?.();
         });
@@ -411,4 +448,22 @@ export async function elegirEncargoParaPago() {
         h.cerrar();
         registrarPago(enc, () => window.dispatchEvent(new CustomEvent("emtri:cambio")));
     });
+}
+
+// ---------------------------------------------------------------------
+// Deshacer
+// ---------------------------------------------------------------------
+// Vuelve a pintar todo y, si se indica, reabre la ficha del encargo ya corregida.
+function avisarCambio(id) {
+    const habiaHoja = !!document.querySelector(".hoja");
+    cerrarTodasLasHojas();
+    window.dispatchEvent(new CustomEvent("emtri:cambio"));
+    if (id && habiaHoja) setTimeout(() => detalleEncargo(id), 220);
+}
+
+async function cambiarEncargo(id, cambios, mensaje) {
+    const { error } = await sb.from("encargos").update(cambios).eq("id", id);
+    if (error) throw error;
+    aviso(mensaje);
+    avisarCambio(id);
 }
