@@ -1324,3 +1324,35 @@ body[data-seccion="ventas"] .btn-venta-rapida { display: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Usuarios ---------- */
+.flex-1 { flex: 1 1 260px; margin: 0; }
+.campo > .campo-con-boton { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.campo-con-boton input { flex: 1; min-width: 0; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .02em; }
+.campo-con-boton .btn { flex: none; min-height: 48px; }
+.opciones-rol { display: grid; gap: 8px; }
+.opcion-rol { position: relative; cursor: pointer; }
+.opcion-rol input { position: absolute; opacity: 0; pointer-events: none; }
+.opcion-rol span {
+    display: grid; gap: 3px; padding: 13px 16px 13px 46px; border-radius: 16px;
+    background: rgba(255, 255, 255, .05); border: 1px solid var(--borde); transition: background .2s, border-color .2s;
+}
+.opcion-rol span::before {
+    content: ""; position: absolute; left: 16px; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+    border-radius: 50%; border: 2px solid rgba(255, 255, 255, .3); box-sizing: border-box; transition: border .2s;
+}
+.opcion-rol strong { color: var(--texto); font-size: 15px; }
+.opcion-rol small { color: var(--texto-3); font-size: 13px; }
+.opcion-rol:hover span { background: rgba(255, 255, 255, .08); }
+.opcion-rol input:checked + span { background: rgba(247, 147, 30, .12); border-color: rgba(247, 147, 30, .55); }
+.opcion-rol input:checked + span::before { border: 6px solid var(--naranja); }
+.opcion-rol input:focus-visible + span { box-shadow: 0 0 0 3px rgba(247, 147, 30, .45); }
+.opcion-rol input:disabled + span { opacity: .6; cursor: default; }
+.datos-acceso strong { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; word-break: break-all; }
+.nota-login { margin-top: 14px; text-align: center; font-size: 13px; color: var(--texto-3); }
+
+/* Usuario "Solo ver": se ocultan los botones que guardan o cambian datos. */
+body[data-rol="lector"] :is(.btn-venta-rapida, .acciones-rapidas, .boton-mas,
+    [data-mov], [data-nuevo-prov], [data-nueva], [data-nuevo], [data-editar], [data-cancelar], [data-transito],
+    [data-recibir], [data-anular-abono], [data-pago], [data-siguiente], [data-stock], [data-vender], [data-anular]) { display: none !important; }
+body[data-rol="lector"] .hoja-pie:not(:has(> :not([data-editar], [data-cancelar], [data-pago], [data-siguiente], [data-anular], [data-stock], [data-vender], [data-recibir], [data-transito]))) { display: none; }

@@ -1,4 +1,4 @@
-import { sb, esc, fechaLima, aviso, textoError, abrirHoja, confirmar, conCarga } from "../util.js";
+import { sb, esc, aviso, textoError, abrirHoja, confirmar, conCarga, nombreRol } from "../util.js";
 import { icono } from "../iconos.js";
 import * as datos from "../datos.js";
 
@@ -17,13 +17,17 @@ export async function mostrar(cont, ctx) {
             <div class="tarjeta-cab"><h3>Mi cuenta</h3></div>
             <div class="lista-simple">
                 <div><span>Nombre</span><strong>${esc(ctx.miembro.nombre)}</strong></div>
-                <div><span>Rol</span><strong>${admin ? "Administrador" : "Vendedor"}</strong></div>
+                <div><span>Puede</span><strong>${nombreRol(ctx.miembro.rol)}</strong></div>
             </div>
             <button class="btn btn-sec mt" data-clave>Cambiar mi contraseña</button>
         </section>
         ${admin ? `
         <section class="tarjeta" id="tarjetaTelegram"><div class="cargando-vista"><span class="giro"></span>Cargando avisos…</div></section>
-        <section class="tarjeta" id="tarjetaUsuarios"><div class="cargando-vista"><span class="giro"></span>Cargando usuarios…</div></section>
+        <section class="tarjeta">
+            <div class="tarjeta-cab"><h3>${icono("usuario")} Usuarios</h3></div>
+            <p class="texto-2">Crea usuarios para tu equipo, elige quién puede editar y quién solo ver.</p>
+            <a class="btn btn-sec mt" href="#usuarios">Ir a Usuarios</a>
+        </section>
         <section class="tarjeta" id="tarjetaCategorias"></section>
         <section class="tarjeta">
             <div class="tarjeta-cab"><h3>Datos de ejemplo</h3></div>
@@ -45,7 +49,7 @@ export async function mostrar(cont, ctx) {
         });
     };
 
-    await Promise.all([pintarTelegram(cont.querySelector("#tarjetaTelegram")), pintarUsuarios(cont.querySelector("#tarjetaUsuarios"), ctx), pintarCategorias(cont.querySelector("#tarjetaCategorias"))]);
+    await Promise.all([pintarTelegram(cont.querySelector("#tarjetaTelegram")), pintarCategorias(cont.querySelector("#tarjetaCategorias"))]);
 }
 
 function cambiarClave() {
@@ -179,60 +183,6 @@ function asistenteTelegram(t, alTerminar) {
                 if (ep) return fallo("Se guardó, pero no pudimos enviar el mensaje de prueba: " + textoError(ep));
             }
             aviso("Telegram configurado. Te enviamos un mensaje de prueba.");
-            h.cerrar();
-            alTerminar();
-        });
-    });
-}
-
-// ---------------------------------------------------------------------
-// Usuarios
-// ---------------------------------------------------------------------
-async function pintarUsuarios(caja, ctx) {
-    const { data, error } = await sb.rpc("listar_miembros");
-    if (error) { caja.innerHTML = `<p class="texto-2">${esc(textoError(error))}</p>`; return; }
-    caja.innerHTML = `
-        <div class="tarjeta-cab"><h3>${icono("usuario")} Personas con acceso</h3><button class="enlace" data-agregar>+ Agregar</button></div>
-        <div class="lista-simple">${data.map(u => `
-            <div>
-                <span><strong style="color:var(--texto)">${esc(u.nombre)}</strong> ${u.es_admin ? `<span class="etq etq-azul">Admin</span>` : ""} ${u.activo ? "" : `<span class="etq etq-gris">Sin acceso</span>`}<br>
-                    <small>${esc(u.email)}${u.ultimo_ingreso ? " · último ingreso " + fechaLima(u.ultimo_ingreso) : ""}</small></span>
-                ${u.user_id !== ctx.miembro.user_id && u.activo ? `<button class="btn btn-peligro btn-chico" data-quitar="${esc(u.user_id)}">Quitar</button>` : ""}
-            </div>`).join("")}</div>`;
-    caja.onclick = async e => {
-        const q = e.target.closest("[data-quitar]");
-        if (q) {
-            if (!await confirmar("Esta persona ya no podrá entrar al panel.", { titulo: "¿Quitar acceso?", si: "Sí, quitar", peligro: true })) return;
-            const { error: er } = await sb.rpc("quitar_miembro", { p_user_id: q.dataset.quitar });
-            if (er) return aviso(textoError(er), "error");
-            aviso("Acceso quitado.");
-            return pintarUsuarios(caja, ctx);
-        }
-        if (e.target.closest("[data-agregar]")) agregarUsuario(() => pintarUsuarios(caja, ctx));
-    };
-}
-
-function agregarUsuario(alTerminar) {
-    const h = abrirHoja({
-        titulo: "Dar acceso a una persona",
-        cuerpo: `<form class="form" id="formUsr" novalidate>
-            <div class="caja-info">Primero crea su usuario en Supabase → Authentication → Users → “Add user” (con su correo y una contraseña). Luego escribe aquí el mismo correo.</div>
-            <label class="campo"><span>Correo</span><input type="email" name="email" required></label>
-            <label class="campo"><span>Nombre para mostrar</span><input type="text" name="nombre" maxlength="80" required></label>
-            <label class="interruptor"><span><strong>Es administrador</strong><br><small class="ayuda">Puede configurar Telegram y dar acceso a otros</small></span><input type="checkbox" name="admin"></label>
-            <p class="form-error" hidden></p>
-        </form>`,
-        pie: `<button class="btn btn-pri btn-grande" type="submit" form="formUsr">Dar acceso</button>`
-    });
-    const f = h.hoja.querySelector("#formUsr");
-    f.addEventListener("submit", async e => {
-        e.preventDefault();
-        const err = f.querySelector(".form-error");
-        if (!f.email.value.trim() || !f.nombre.value.trim()) { err.textContent = "Completa correo y nombre."; err.hidden = false; return; }
-        await conCarga(h.pie.querySelector("button"), async () => {
-            const { error } = await sb.rpc("agregar_miembro", { p_email: f.email.value.trim(), p_nombre: f.nombre.value.trim(), p_es_admin: f.admin.checked });
-            if (error) { err.textContent = textoError(error); err.hidden = false; return; }
-            aviso("Acceso otorgado.");
             h.cerrar();
             alTerminar();
         });

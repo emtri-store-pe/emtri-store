@@ -189,6 +189,31 @@ export function textoError(err) {
     return "Algo salió mal. Inténtalo otra vez.";
 }
 
+// ---------- Roles ----------
+export const ROLES = {
+    admin: { nombre: "Administrador", detalle: "Hace todo, y además crea usuarios y configura los avisos." },
+    editor: { nombre: "Puede editar", detalle: "Registra ventas, encargos, pagos, compras y productos." },
+    lector: { nombre: "Solo ver", detalle: "Ve todo el panel, pero no puede cambiar nada." }
+};
+export const nombreRol = rol => ROLES[rol]?.nombre || "Sin rol";
+
+// Llama a la función "usuarios" de Supabase y devuelve un mensaje claro si falla.
+export async function llamarUsuarios(cuerpo) {
+    const { data, error } = await sb.functions.invoke("usuarios", { body: cuerpo });
+    if (!error) return { ok: true };
+    let mensaje = "";
+    try { mensaje = (await error.context?.json())?.error || ""; } catch { /* sin cuerpo */ }
+    return { ok: false, mensaje: mensaje || textoError(error) };
+}
+
+// Contraseña inicial fácil de dictar: palabra + número (sin letras que se confunden).
+export function claveSugerida() {
+    const palabras = ["Goku", "Naruto", "Luffy", "Zoro", "Pikachu", "Totoro", "Sakura", "Vegeta", "Itachi", "Kirby"];
+    const n = new Uint32Array(2);
+    crypto.getRandomValues(n);
+    return `${palabras[n[0] % palabras.length]}${1000 + (n[1] % 9000)}`;
+}
+
 // ---------- Avisos (toast) ----------
 export function aviso(texto, tipo = "ok") {
     let caja = document.getElementById("avisos");
