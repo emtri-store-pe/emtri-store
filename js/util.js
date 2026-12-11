@@ -228,7 +228,7 @@ export function aviso(texto, tipo = "ok", { deshacer } = {}) {
     }
     const el = document.createElement("div");
     el.className = `aviso aviso-${tipo}${deshacer ? " con-accion" : ""}`;
-    el.innerHTML = `${icono(tipo === "error" ? "alerta" : "check")}<span>${esc(texto)}</span>${deshacer ? `<button type="button" class="aviso-deshacer">${icono("atras")}Deshacer</button>` : ""}`;
+    el.innerHTML = `${icono(tipo === "error" ? "alerta" : tipo === "chat" ? "chat" : "check")}<span>${esc(texto)}</span>${deshacer ? `<button type="button" class="aviso-deshacer">${icono("atras")}Deshacer</button>` : ""}`;
     caja.append(el);
     const dura = deshacer ? 7000 : tipo === "error" ? 5200 : 3000;
     const cerrar = () => { el.classList.add("salir"); setTimeout(() => el.remove(), 400); };

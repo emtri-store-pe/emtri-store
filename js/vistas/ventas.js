@@ -3,6 +3,7 @@ import {
     abrirHoja, confirmar, conCarga, chips, vacio, fotoProducto, enlaceWa, METODOS, CANALES
 } from "../util.js";
 import { icono } from "../iconos.js";
+import { pintarQuien, nombreDe, equipoListo } from "../equipo.js";
 import { elegirProducto, contador, activarContadores } from "../selector.js";
 
 let mesActual = hoyLima().slice(0, 7);
@@ -28,6 +29,7 @@ export async function mostrar(cont, ctx) {
         .order("fecha", { ascending: false }).order("creado", { ascending: false })
         .limit(1000);
     if (error) throw error;
+    await equipoListo();
 
     const validas = ventas.filter(v => v.estado === "valida");
     const total = validas.reduce((a, v) => a + Number(v.total), 0);
@@ -85,7 +87,7 @@ function itemVenta(v) {
         ${fotoProducto(primero?.foto_url, primero?.nombre, "foto-chica")}
         <div class="item-cuerpo">
             <span class="item-titulo ${anulada ? "tachado" : ""}">${esc(resumenItems(v))}</span>
-            <span class="item-sub">${hora(v.creado)} · ${esc(METODOS[v.metodo_pago] || v.metodo_pago)}${v.cliente_nombre ? " · " + esc(v.cliente_nombre) : ""}</span>
+            <span class="item-sub">${hora(v.creado)} · ${esc(METODOS[v.metodo_pago] || v.metodo_pago)}${v.cliente_nombre ? " · " + esc(v.cliente_nombre) : ""}${nombreDe(v.creado_por) ? " · por " + esc(nombreDe(v.creado_por)) : ""}</span>
         </div>
         <div class="item-fin">
             <span class="item-monto ${anulada ? "tachado" : ""}">${soles(v.total)}</span>
@@ -122,11 +124,13 @@ function detalleVenta(v, ctx) {
                 ${v.cliente_nombre ? `<div><span>Cliente</span><strong>${esc(v.cliente_nombre)}</strong></div>` : ""}
                 ${v.cliente_celular ? `<div><span>Celular</span><strong>${esc(v.cliente_celular)}</strong></div>` : ""}
                 ${v.notas ? `<div><span>Notas</span><strong>${esc(v.notas)}</strong></div>` : ""}
-            </div>`,
+            </div>
+            <div data-quien></div>`,
         pie: anulada ? "" : `
             ${wa ? `<a class="btn btn-wa" href="${esc(wa)}" target="_blank" rel="noopener">${icono("whatsapp")}Agradecer</a>` : ""}
             <button class="btn btn-peligro" data-anular>Anular venta</button>`
     });
+    pintarQuien(h.cuerpo.querySelector("[data-quien]"), "ventas", v.id);
     h.pie?.querySelector("[data-anular]")?.addEventListener("click", async () => {
         const motivo = await pedirMotivo();
         if (motivo === null) return;

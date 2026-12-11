@@ -28,8 +28,16 @@ Deno.serve(async req => {
     if (!jwt) return fallo("Vuelve a iniciar sesión.", 401);
     const { data: quien, error: errQuien } = await sb.auth.getUser(jwt);
     if (errQuien || !quien?.user) return fallo("Vuelve a iniciar sesión.", 401);
-    const { data: yo } = await sb.from("miembros").select("rol, activo, debe_cambiar_clave").eq("user_id", quien.user.id).maybeSingle();
+    const { data: yo } = await sb.from("miembros").select("nombre, rol, activo, debe_cambiar_clave").eq("user_id", quien.user.id).maybeSingle();
     if (!yo || !yo.activo || yo.debe_cambiar_clave || yo.rol !== "admin") return fallo("Solo un administrador puede hacer esto.", 403);
+
+    // Deja constancia en el historial del panel (si falla, no detiene la acción).
+    const anotar = async (texto: string) => {
+        try {
+            await sb.from("historial").insert({ user_id: quien.user.id, autor: yo.nombre, modulo: "usuarios", texto });
+        } catch { /* solo es el historial */ }
+    };
+    const NOMBRE_ROL: Record<string, string> = { admin: "Administrador", editor: "Puede editar", lector: "Solo ver" };
 
     let p: Record<string, unknown>;
     try { p = await req.json(); } catch { return fallo("Datos no válidos."); }
@@ -58,19 +66,21 @@ Deno.serve(async req => {
             await sb.auth.admin.deleteUser(creado.user.id);
             return fallo("No se pudo dar acceso al usuario. Inténtalo otra vez.");
         }
+        await anotar(`creó el usuario ${nombre} («${NOMBRE_ROL[rol]}»)`);
         return responder({ ok: true });
     }
 
     if (p.accion === "nueva_clave") {
         const userId = String(p.user_id ?? "");
         if (userId === quien.user.id) return fallo("Para cambiar tu propia contraseña usa “Cambiar mi contraseña”.");
-        const { data: m } = await sb.from("miembros").select("user_id").eq("user_id", userId).maybeSingle();
+        const { data: m } = await sb.from("miembros").select("user_id, nombre").eq("user_id", userId).maybeSingle();
         if (!m) return fallo("No encontramos a esa persona.");
         const { error } = await sb.auth.admin.updateUserById(userId, { password: clave });
         if (error) return fallo("No se pudo cambiar la contraseña: " + error.message);
         // El cambio de contraseña quita la marca (trigger); aquí se vuelve a poner.
         const { error: errMarca } = await sb.from("miembros").update({ debe_cambiar_clave: true }).eq("user_id", userId);
         if (errMarca) return fallo("La contraseña cambió, pero no se pudo pedirle que la cambie al entrar. Inténtalo otra vez.");
+        await anotar(`le puso una contraseña nueva a ${m.nombre}`);
         return responder({ ok: true });
     }
 

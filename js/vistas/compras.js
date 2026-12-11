@@ -3,6 +3,7 @@ import {
     conCarga, cerrarTodasLasHojas, chips, vacio, fotoProducto, sumarMeses, ESTADO_COMPRA, MONEDAS, SIMBOLO, METODOS
 } from "../util.js";
 import { icono } from "../iconos.js";
+import { pintarQuien } from "../equipo.js";
 import * as datos from "../datos.js";
 import { elegirProducto, contador, activarContadores } from "../selector.js";
 
@@ -127,12 +128,14 @@ function detalleCompra(c) {
             </div>` : ""}
             ${c.estado === "recibido" ? `<div class="acciones-detalle">
                 <button class="btn btn-sec ancho" data-deshacer-recepcion>${icono("atras")}Me equivoqué: aún no llegó</button>
-            </div>` : ""}`,
+            </div>` : ""}
+            <div data-quien></div>`,
         pie: abierta ? `
             ${c.estado === "pedido" ? `<button class="btn btn-sec" data-transito>${icono("compras")}Ya está en camino</button>` : ""}
             <button class="btn btn-pri" data-recibir>${icono("check")}Ya llegó: recibir</button>`
             : c.estado === "cancelado" ? `<button class="btn btn-pri btn-grande" data-reabrir>${icono("atras")}Reabrir compra</button>` : ""
     });
+    pintarQuien(h.cuerpo.querySelector("[data-quien]"), "compras", c.id);
 
     const avisar = () => window.dispatchEvent(new CustomEvent("emtri:cambio", { detail: { invalidar: ["productos"] } }));
     const listo = (msg, deshacer) => { aviso(msg, "ok", { deshacer }); h.cerrar(); avisar(); };

@@ -1369,3 +1369,87 @@ body[data-rol="lector"] .hoja-pie:not(:has(> :not([data-editar], [data-cancelar]
 .aviso-deshacer .ico { width: 16px; height: 16px; padding: 0; background: none; color: currentColor; }
 .aviso-deshacer:disabled { opacity: .6; cursor: default; }
 body[data-rol="lector"] :is([data-volver], [data-reabrir], [data-deshacer-recepcion]) { display: none !important; }
+
+/* ---------- Chat del equipo ---------- */
+.btn-chat { position: relative; min-height: 40px; width: 40px; padding: 0; }
+.btn-chat > span:not(.insignia) { display: none; }
+.btn-chat .ico { width: 20px; height: 20px; }
+.btn-chat .insignia { top: -5px; left: auto; right: -5px; }
+@media (min-width: 1024px) {
+    .btn-chat { min-height: 46px; width: auto; padding: 0 18px; }
+    .btn-chat > span:not(.insignia) { display: inline; }
+}
+.aviso-chat .ico { background: var(--naranja-suave); color: var(--naranja-claro); }
+
+.chat-panel {
+    position: fixed; z-index: 90; inset: 0;
+    display: flex; flex-direction: column;
+    background: var(--vidrio-fuerte);
+    -webkit-backdrop-filter: var(--desenfoque); backdrop-filter: var(--desenfoque);
+    opacity: 0; transform: translateY(14px); transition: opacity .2s, transform .25s var(--curva);
+    padding-top: env(safe-area-inset-top);
+}
+.chat-panel.abierto { opacity: 1; transform: none; }
+@media (min-width: 900px) {
+    .chat-panel {
+        inset: auto 24px 24px auto; width: 400px; height: min(640px, calc(100vh - 120px)); height: min(640px, calc(100dvh - 120px));
+        border-radius: 26px; border: 1px solid var(--borde-2); box-shadow: var(--sombra-alta), var(--brillo); overflow: hidden;
+    }
+}
+.chat-cabecera { display: flex; align-items: center; gap: 10px; padding: 14px 12px 8px 20px; }
+.chat-cabecera > div { flex: 1; min-width: 0; }
+.chat-cabecera h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.1; }
+.chat-cabecera small { color: var(--texto-3); font-size: 13px; }
+.chat-cabecera .btn-icono { background: rgba(255, 255, 255, .08); border-color: var(--borde); color: var(--texto); }
+.chat-filtro { display: flex; gap: 6px; padding: 4px 16px 10px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.chat-filtro button {
+    min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borde); background: rgba(255, 255, 255, .05);
+    color: var(--texto-2); font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer;
+}
+.chat-filtro button.activo { background: #fff; color: #121A26; border-color: transparent; }
+.chat-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.chat-dia { text-align: center; margin: 8px 0 2px; }
+.chat-dia span { font-size: 12px; font-weight: 700; color: var(--texto-3); background: rgba(255, 255, 255, .06); padding: 3px 12px; border-radius: 999px; }
+.chat-msj { display: flex; align-items: flex-end; gap: 8px; max-width: 88%; }
+.chat-msj.mia { align-self: flex-end; flex-direction: row-reverse; }
+.chat-burbuja { padding: 8px 13px 6px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, .09); border: 1px solid var(--borde); min-width: 0; }
+.chat-msj.mia .chat-burbuja { border-radius: 18px 18px 6px 18px; background: linear-gradient(180deg, rgba(247, 147, 30, .32), rgba(217, 119, 11, .26)); border-color: rgba(247, 147, 30, .4); }
+.chat-burbuja strong { display: block; font-size: 12.5px; color: var(--naranja-claro); margin-bottom: 1px; }
+.chat-burbuja p { margin: 0; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-burbuja small { display: block; text-align: right; font-size: 11.5px; color: var(--texto-3); margin-top: 2px; }
+.chat-borrar { background: none; border: 0; padding: 0; color: var(--texto-3); font: inherit; text-decoration: underline; cursor: pointer; }
+.chat-borrar:hover { color: var(--rojo); }
+.avatar.avatar-chico { width: 28px; height: 28px; font-size: 11px; }
+.chat-evento {
+    align-self: center; display: flex; align-items: flex-start; gap: 8px; max-width: 94%;
+    padding: 7px 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px dashed rgba(255, 255, 255, .12);
+    color: var(--texto-2); font-size: 13px; line-height: 1.4; text-decoration: none;
+}
+.chat-evento:hover { background: rgba(255, 255, 255, .08); }
+.chat-evento strong { color: var(--texto); }
+.chat-evento small { color: var(--texto-3); margin-left: 4px; white-space: nowrap; }
+.chat-evento-ico { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--azul-suave); color: var(--azul); }
+.chat-evento-ico .ico { width: 14px; height: 14px; }
+.chat-vacio { margin: auto; text-align: center; color: var(--texto-3); max-width: 260px; }
+.chat-vacio .ico { width: 40px; height: 40px; color: var(--naranja-claro); opacity: .8; }
+.chat-vacio p { margin: 8px 0 4px; color: var(--texto-2); }
+.chat-escribir { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .02); }
+.chat-escribir textarea {
+    flex: 1; resize: none; min-height: 46px; max-height: 130px; padding: 12px 14px; border-radius: 18px;
+    border: 1px solid var(--borde-2); background: rgba(255, 255, 255, .06); color: var(--texto); font: inherit; font-size: 16px; line-height: 1.35;
+}
+.chat-escribir textarea:focus { outline: none; border-color: rgba(247, 147, 30, .6); box-shadow: 0 0 0 3px rgba(247, 147, 30, .18); }
+.chat-enviar { width: 46px; min-height: 46px; padding: 0; border-radius: 50%; flex: none; }
+.chat-enviar .ico { width: 20px; height: 20px; }
+@media (max-width: 899px) { body.con-chat { overflow: hidden; } body.con-chat .barra-movil { display: none; } }
+
+/* ---------- Quién lo hizo / Actividad ---------- */
+.quien-lo-hizo { display: grid; gap: 10px; }
+.qlh { display: flex; gap: 10px; align-items: flex-start; }
+.qlh p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--texto-2); }
+.qlh strong { color: var(--texto); }
+.qlh small { display: block; color: var(--texto-3); font-size: 12px; margin-top: 1px; }
+.item-actividad { align-items: flex-start; }
+.item-titulo-normal { font-size: 14.5px; line-height: 1.4; color: var(--texto-2); }
+.item-titulo-normal strong { color: var(--texto); }
+.ico-mini { width: 13px; height: 13px; vertical-align: -2px; }

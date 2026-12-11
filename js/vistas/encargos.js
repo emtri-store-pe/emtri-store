@@ -3,6 +3,7 @@ import {
     conCarga, cerrarTodasLasHojas, chips, vacio, fotoProducto, avatar, controlFoto, enlaceWa, debounce, sumarMeses, ESTADO_ENCARGO, ORDEN_ENCARGO, METODOS
 } from "../util.js";
 import { icono } from "../iconos.js";
+import { pintarQuien } from "../equipo.js";
 
 let filtro = "activos";
 let busqueda = "";
@@ -191,11 +192,13 @@ async function detalleEncargo(id) {
                 ${anterior ? `<button class="btn btn-sec" data-volver="${anterior}">${icono("atras")}Volver a “${ESTADO_ENCARGO[anterior]}”</button>` : ""}
                 ${e.estado !== "cancelado" && e.estado !== "entregado" ? `<button class="btn btn-peligro" data-cancelar>Cancelar encargo</button>` : ""}
             </div>
-            ${!wa && e.estado !== "cancelado" ? `<p class="ayuda">Agrega el celular del cliente para poder escribirle por WhatsApp.</p>` : ""}`,
+            ${!wa && e.estado !== "cancelado" ? `<p class="ayuda">Agrega el celular del cliente para poder escribirle por WhatsApp.</p>` : ""}
+            <div data-quien></div>`,
         pie: e.estado === "cancelado" ? `<button class="btn btn-pri btn-grande" data-reabrir>${icono("atras")}Reabrir encargo</button>` : `
             ${Number(e.saldo) > 0 ? `<button class="btn btn-verde" data-pago>${icono("dinero")}Registrar pago</button>` : ""}
             ${siguiente ? `<button class="btn btn-pri" data-siguiente="${siguiente}">${icono("check")}${textoSiguiente[siguiente]}</button>` : ""}`
     });
+    pintarQuien(h.cuerpo.querySelector("[data-quien]"), "encargos", e.id);
 
     const refrescar = () => { h.cerrar(); window.dispatchEvent(new CustomEvent("emtri:cambio")); setTimeout(() => detalleEncargo(id), 220); };
 

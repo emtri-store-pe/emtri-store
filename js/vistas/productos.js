@@ -3,6 +3,7 @@ import {
     vacio, fotoProducto, controlFoto, debounce, chips, MONEDAS, SIMBOLO
 } from "../util.js";
 import { icono } from "../iconos.js";
+import { pintarQuien } from "../equipo.js";
 import * as datos from "../datos.js";
 
 let filtro = "todos";
@@ -114,9 +115,11 @@ function detalleProducto(p, ctx) {
             <div class="acciones-detalle">
                 <button class="btn btn-sec" data-stock>${icono("productos")}Ajustar stock</button>
                 <button class="btn btn-sec" data-editar>${icono("editar")}Editar</button>
-            </div>`,
+            </div>
+            <div data-quien></div>`,
         pie: p.activo && p.stock > 0 ? `<button class="btn btn-pri btn-grande" data-vender>${icono("ventas")}Vender este producto</button>` : ""
     });
+    pintarQuien(h.cuerpo.querySelector("[data-quien]"), "productos", p.id);
     h.hoja.addEventListener("click", async e => {
         if (e.target.closest("[data-editar]")) { h.cerrar(); formularioProducto(p); }
         if (e.target.closest("[data-stock]")) { h.cerrar(); ajustarStock(p); }

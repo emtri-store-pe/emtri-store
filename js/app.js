@@ -3,6 +3,7 @@ import { icono } from "./iconos.js";
 import * as datos from "./datos.js";
 import { activarTooltips, animarAlVer, animarCifras, olvidarEsperas } from "./graficos.js";
 import { htmlWidgets, accionWidget } from "./widgets.js";
+import { iniciarEquipo, detenerEquipo, alternarChat, cerrarChat } from "./equipo.js";
 
 const SECCIONES = [
     { id: "inicio", nombre: "Inicio", icono: "inicio", sub: "Así va tu negocio", cargar: () => import("./vistas/inicio.js") },
@@ -11,6 +12,7 @@ const SECCIONES = [
     { id: "productos", nombre: "Productos", icono: "productos", sub: "Tu almacén: stock, costos y precios", cargar: () => import("./vistas/productos.js") },
     { id: "compras", nombre: "Compras", icono: "compras", sub: "Pedidos a proveedores y lo que viene en camino", cargar: () => import("./vistas/compras.js") },
     { id: "caja", nombre: "Caja", icono: "caja", sub: "Todo el dinero que entra y sale", cargar: () => import("./vistas/caja.js") },
+    { id: "actividad", nombre: "Actividad", icono: "actividad", sub: "Quién hizo cada cambio y cuándo", cargar: () => import("./vistas/actividad.js") },
     { id: "usuarios", nombre: "Usuarios", icono: "usuario", sub: "Quién entra al panel y qué puede hacer", soloAdmin: true, cargar: () => import("./vistas/usuarios.js") },
     { id: "ajustes", nombre: "Ajustes", icono: "ajustes", sub: "Tu cuenta y avisos al celular", cargar: () => import("./vistas/ajustes.js") }
 ];
@@ -156,6 +158,7 @@ function pintarEstructura() {
                             <p class="cabecera-sub" id="subtituloSeccion"></p>
                         </div>
                         <div class="cabecera-acciones">
+                            <button class="btn btn-sec btn-chat" data-accion="chat" aria-label="Chat del equipo" title="Chat del equipo">${icono("chat")}<span>Equipo</span><span class="insignia" data-chat-insignia hidden></span></button>
                             <button class="btn btn-pri btn-venta-rapida" data-accion="nueva-venta">${icono("plus")}<span>Nueva venta</span></button>
                             <a href="#ajustes" class="avatar-enlace" title="Mi cuenta" aria-label="Mi cuenta">${avatar(m.nombre)}</a>
                         </div>
@@ -184,7 +187,9 @@ app.addEventListener("click", async e => {
     const accion = b.dataset.accion;
     if (accion === "salir") return salir();
     if (accion === "mas") return menuMas();
+    if (accion === "chat") return alternarChat();
     if (accion === "nueva-venta") {
+        cerrarChat();
         const m = await import("./vistas/ventas.js");
         m.nuevaVenta(ctx());
     }
@@ -335,6 +340,7 @@ async function iniciarPanel() {
         datos.invalidar();
         olvidarEsperas();
         cerrarTodasLasHojas();
+        detenerEquipo();
         return pantallaLogin();
     }
     const { data, error } = await sb.from("miembros").select("user_id, nombre, es_admin, rol, activo, debe_cambiar_clave")
@@ -344,7 +350,7 @@ async function iniciarPanel() {
             <button class="btn btn-sec" onclick="location.reload()">Reintentar</button></div>`;
         return;
     }
-    if (!data || !data.activo) return pantallaSinAcceso();
+    if (!data || !data.activo) { detenerEquipo(); return pantallaSinAcceso(); }
     if (data.debe_cambiar_clave) {
         estado.miembro = data;
         return pantallaNuevaClave();
@@ -357,6 +363,7 @@ async function iniciarPanel() {
     estado.seccion = null;
     widgetsPintados = false;
     pintarEstructura();
+    iniciarEquipo(data);
     mostrarSeccion(location.hash.slice(1) || "inicio");
 }
 
